@@ -2,13 +2,10 @@
 	"extends": "./tsconfig.base.json",
 	"compilerOptions": {
 		"types": ["node"],
-		"rootDir": "./test",
 		"paths": {
 			"@zeta/reactivity": ["./src/index.ts"]
 		},
-		"noEmit": true,
 		"tsBuildInfoFile": "./node_modules/.cache/tsc/test.tsbuildinfo"
 	},
-	"references": [{ "path": "./tsconfig.src.json" }],
 	"include": ["test/**/*.ts"]
 }

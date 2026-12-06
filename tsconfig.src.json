@@ -2,10 +2,7 @@
 	"extends": "./tsconfig.base.json",
 	"compilerOptions": {
 		"types": [],
-		"rootDir": "./src",
-		"outDir": "./dist",
-		"tsBuildInfoFile": "./dist/tsconfig.tsbuildinfo",
-		"declaration": true
+		"tsBuildInfoFile": "./node_modules/.cache/tsc/src-check.tsbuildinfo"
 	},
 	"include": ["src/**/*.ts"]
 }

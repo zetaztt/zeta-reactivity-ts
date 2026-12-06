@@ -1,7 +1,8 @@
 import tsParser from "@typescript-eslint/parser";
+import { defineConfig } from "eslint/config";
 import unusedImports from "eslint-plugin-unused-imports";
 
-export default [
+export default defineConfig([
 	{ ignores: ["dist/"] },
 	{
 		plugins: { "unused-imports": unusedImports },
@@ -11,4 +12,4 @@ export default [
 		files: ["**/*.ts"],
 		languageOptions: { parser: tsParser },
 	},
-];
+]);
