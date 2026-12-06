@@ -1,1 +1,17 @@
-export {};
+export { reactivityConfig } from "./config.js";
+export type { ReactivityConfig } from "./config.js";
+export { flushWatches, manualWatchScheduler } from "./watch-scheduler.js";
+export type { WatchScheduler } from "./watch-scheduler.js";
+export { microtaskWatchScheduler } from "./microtask.js";
+export { checkValueEquals } from "./equality.js";
+export type { ValueEqualsFn } from "./equality.js";
+export { createSignal } from "./signal.js";
+export type { Signal } from "./signal.js";
+export { createComputed } from "./computed.js";
+export type { Computed, ComputedOptions } from "./computed.js";
+export { createScope, runInScope, runInScopeApply } from "./scope.js";
+export type { Scope } from "./scope.js";
+export { untracked, untrackedApply } from "./context.js";
+export { onCleanup } from "./owner.js";
+export { createWatch } from "./watch.js";
+export type { Watch, WatchOptions } from "./watch.js";

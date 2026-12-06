@@ -3,6 +3,10 @@
 	"version": "0.0.0-dev.0",
 	"description": "一个与框架无关的 TypeScript 细粒度响应式库。",
 	"type": "module",
+	"files": [
+		"dist/**/*.js",
+		"dist/**/*.d.ts"
+	],
 	"types": "./dist/index.d.ts",
 	"exports": {
 		".": {
@@ -12,17 +16,21 @@
 	},
 	"scripts": {
 		"prebuild": "rimraf dist",
-		"build": "tsc",
+		"build": "tsc -b tsconfig.src.json",
+		"prepack": "npm run build",
+		"typecheck:src": "tsc -p tsconfig.src.json --noEmit --tsBuildInfoFile node_modules/.cache/tsc/src-check.tsbuildinfo",
+		"typecheck:test": "tsc -b tsconfig.test.json",
 		"lint": "eslint .",
 		"format": "dprint fmt",
 		"format:check": "dprint check",
 		"rules:generate": "rulesync generate",
 		"rules:check": "rulesync generate --check",
-		"test": "tsx --test \"test/*.test.ts\""
+		"test": "vitest run"
 	},
 	"devDependencies": {
 		"@dprint/json": "^0.26.0",
 		"@dprint/typescript": "^0.101.0",
+		"@types/node": "^22.20.7",
 		"@typescript-eslint/eslint-plugin": "^8.74.0",
 		"@typescript-eslint/parser": "^8.74.0",
 		"dprint": "^0.65.0",
@@ -30,7 +38,7 @@
 		"eslint-plugin-unused-imports": "^4.4.1",
 		"rimraf": "^6.1.4",
 		"rulesync": "43.9.0",
-		"tsx": "^4.23.15",
-		"typescript": "^6.0.3"
+		"typescript": "^6.0.3",
+		"vitest": "^5.1.2"
 	}
 }

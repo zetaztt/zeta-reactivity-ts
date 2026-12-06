@@ -1,24 +1,7 @@
 {
-	"compilerOptions": {
-		"target": "ES2022",
-		"lib": [
-			"ES2022"
-		],
-		"module": "ESNext",
-		"paths": {
-			"@zeta/reactivity": [
-				"./src/index.ts"
-			]
-		},
-		"types": [],
-		"strict": true,
-		"verbatimModuleSyntax": true,
-		"rootDir": "src",
-		"outDir": "dist",
-		"declaration": true,
-		"noEmitOnError": true
-	},
-	"include": [
-		"src"
+	"files": [],
+	"references": [
+		{ "path": "./tsconfig.src.json" },
+		{ "path": "./tsconfig.test.json" }
 	]
 }

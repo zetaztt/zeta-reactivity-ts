@@ -1,6 +1,8 @@
 # @zeta/reactivity
 
-面向浏览器和 Node.js 的细粒度响应式库，独立于 UI 框架。当前处于工程初始化阶段，公共入口暂为空。
+面向浏览器和 Node.js 的细粒度响应式库，独立于 UI 框架。通过 `createSignal` 保存响应值，`createComputed` 按需派生值，`createScope` 管理 `createWatch` 及其资源。
+
+开发模式默认关闭。宿主应用可在开发启动时设置 `reactivityConfig.devMode = true`。每个已释放的 Computed 只会在开发模式下首次被读取时发出一次警告。
 
 ## 本地开发
 
@@ -9,12 +11,19 @@
 | 命令 | 用途 |
 | --- | --- |
 | `npm run build` | 清理并生成 `dist/` 下的 ES2022 模块和类型声明 |
+| `npm run typecheck:src` | 单独检查库源码，无需构建产物，也不输出 JS 或声明 |
+| `npm run typecheck:test` | 按项目引用先更新库声明，再检查测试，测试本身不输出 JS 或声明 |
 | `npm run lint` | 使用 ESLint 检查未使用的导入 |
 | `npm run format` | 使用 dprint 格式化 TypeScript、JavaScript 和 JSON 文件，排除 `package-lock.json` |
 | `npm run format:check` | 检查格式，发现偏差时以非零状态退出 |
 | `npm run rules:generate` | 生成根目录的 `AGENTS.md` 和 `.agents/skills/` 下的 Codex 技能 |
 | `npm run rules:check` | 检查规则和技能的生成文件是否与源文件同步 |
-| `npm test` | 使用 tsx 直接运行 `test/*.test.ts` |
+| `npm test` | 使用 Vitest 运行 `test/*.test.ts`，无需先构建 |
+| `npm pack --dry-run` | 重新构建并检查 npm 包的文件清单 |
+
+源码与测试共用根目录的 npm 包和开发依赖。`tsconfig.json` 是项目引用入口，`tsconfig.base.json` 提供共享的 ES2022、ES 模块与严格检查设置。`tsconfig.src.json` 管理 `src/` 并只加载 ES2022 标准库。`tsconfig.test.json` 管理 `test/`，单向引用源码项目，并为测试启用 Node 22 类型。测试通过包名导入公共 API，类型检查读取库的声明，Vitest 通过 `vitest.config.js` 中的别名加载当前源码。
+
+`npm pack` 和 `npm publish` 会通过 `prepack` 重新构建。发布文件白名单只收录 `dist/` 中的 JavaScript 和类型声明，npm 另外收录包元数据与 README。
 
 Agent 规则和技能分别维护在 [`.rulesync/rules/`](./.rulesync/rules/) 和 [`.rulesync/skills/`](./.rulesync/skills/)。修改后运行 `npm run rules:generate`，将源文件和生成文件一同提交。
 

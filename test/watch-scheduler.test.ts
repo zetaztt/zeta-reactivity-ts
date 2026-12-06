@@ -1,0 +1,193 @@
+import { afterEach, beforeEach, describe, expect, it } from "vitest";
+import {
+	createComputed,
+	createScope,
+	createSignal,
+	createWatch,
+	flushWatches,
+	manualWatchScheduler,
+	microtaskWatchScheduler,
+	onCleanup,
+	reactivityConfig,
+	runInScope,
+} from "@zeta/reactivity";
+import type { Scope } from "@zeta/reactivity";
+
+describe("Watch scheduling", () => {
+	let scope: Scope;
+	const defaultReportError = reactivityConfig.reportError;
+
+	beforeEach(() => {
+		scope = createScope();
+	});
+
+	afterEach(() => {
+		scope.dispose();
+		reactivityConfig.reportError = defaultReportError;
+		reactivityConfig.setWatchScheduler(microtaskWatchScheduler);
+	});
+
+	describe("explicit flushes", () => {
+		beforeEach(() => {
+			reactivityConfig.setWatchScheduler(manualWatchScheduler);
+		});
+
+		it("runs a queued Watch with writes made earlier in the same round", () => {
+			const input = createSignal(0);
+			const output = createSignal(0);
+			const seen: number[] = [];
+			runInScope(scope, () => {
+				createWatch(() => output.set(input() * 2));
+				createScope(() => createWatch(() => seen.push(output())));
+			});
+
+			output.set(1);
+			input.set(1);
+			flushWatches();
+			expect(seen).toEqual([0, 2]);
+			flushWatches();
+			expect(seen).toEqual([0, 2]);
+		});
+
+		it("leaves feedback for the next round when the receiving Watch has already run", () => {
+			const input = createSignal(0);
+			const output = createSignal(0);
+			const seen: number[] = [];
+			runInScope(scope, () => {
+				createWatch(() => seen.push(output()));
+				createScope(() => createWatch(() => {
+					const value = input();
+					if (value > 0) {
+						output.set(value * 2);
+						flushWatches();
+					}
+				}));
+			});
+
+			input.set(2);
+			output.set(3);
+			flushWatches();
+			expect(seen).toEqual([0, 3]);
+			flushWatches();
+			expect(seen).toEqual([0, 3, 4]);
+		});
+
+		it("processes the parent first and reruns the queued child only if it remains owned", () => {
+			const source = createSignal(0);
+			const parity = createComputed(() => source() % 2);
+			const childSource = createSignal(0);
+			const seen: string[] = [];
+			runInScope(scope, () => createWatch(() => {
+				const parent = parity();
+				seen.push(`parent ${parent}`);
+				createScope(() => createWatch(() => {
+					const child = childSource();
+					seen.push(`child ${parent}:${child}`);
+					onCleanup(() => seen.push(`cleanup ${parent}:${child}`));
+				}));
+			}));
+
+			childSource.set(1);
+			source.set(1);
+			flushWatches();
+			expect(seen).toEqual(["parent 0", "child 0:0", "cleanup 0:0", "parent 1", "child 1:1"]);
+
+			childSource.set(2);
+			source.set(3);
+			flushWatches();
+			expect(seen).toEqual([
+				"parent 0",
+				"child 0:0",
+				"cleanup 0:0",
+				"parent 1",
+				"child 1:1",
+				"cleanup 1:1",
+				"child 1:2",
+			]);
+		});
+	});
+
+	describe("microtasks", () => {
+		it("hands deferred work to the new scheduler", async () => {
+			const seen: string[] = [];
+			runInScope(scope, () => createWatch(() => seen.push("start"), { defer: true }));
+
+			reactivityConfig.setWatchScheduler(manualWatchScheduler);
+			await Promise.resolve();
+			expect(seen).toEqual([]);
+
+			reactivityConfig.setWatchScheduler(microtaskWatchScheduler);
+			expect(seen).toEqual([]);
+			await Promise.resolve();
+			expect(seen).toEqual(["start"]);
+		});
+
+		it("does not let an early flush's retired microtask consume newly queued work", async () => {
+			const source = createSignal(0);
+			const seen: (number | string)[] = [];
+			runInScope(scope, () => createWatch(() => seen.push(source())));
+
+			source.set(1);
+			const marker = Promise.resolve().then(() => seen.push("marker"));
+			flushWatches();
+			expect(seen).toEqual([0, 1]);
+
+			source.set(2);
+			await marker;
+			expect(seen).toEqual([0, 1, "marker", 2]);
+		});
+
+		it("does not let a canceled microtask run work scheduled after a strategy change", async () => {
+			const source = createSignal(0);
+			const seen: (number | string)[] = [];
+			runInScope(scope, () => createWatch(() => seen.push(source())));
+
+			source.set(1);
+			reactivityConfig.setWatchScheduler(manualWatchScheduler);
+			const marker = Promise.resolve().then(() => seen.push("marker"));
+			source.set(2);
+			reactivityConfig.setWatchScheduler(microtaskWatchScheduler);
+			await marker;
+			expect(seen).toEqual([0, "marker", 2]);
+		});
+
+		it("finishes the current round and keeps the next round pending after switching to manual", async () => {
+			const source = createSignal(0);
+			const failure = new Error("automatic watch failed");
+			const reports: unknown[] = [];
+			const first: number[] = [];
+			const second: number[] = [];
+			reactivityConfig.reportError = error => reports.push(error);
+			runInScope(scope, () => {
+				createWatch(() => {
+					const value = source();
+					first.push(value);
+					if (value === 1) {
+						reactivityConfig.setWatchScheduler(manualWatchScheduler);
+						throw failure;
+					}
+				});
+				createScope(() => createWatch(() => {
+					if (source() === 1) {
+						source.set(2);
+					}
+					second.push(source.peek());
+				}));
+			});
+
+			source.set(1);
+			await Promise.resolve();
+			expect(reports).toEqual([failure]);
+			expect(reports[0]).toBe(failure);
+			expect(first).toEqual([0, 1]);
+			expect(second).toEqual([0, 2]);
+
+			await Promise.resolve();
+			expect(first).toEqual([0, 1]);
+			expect(second).toEqual([0, 2]);
+			flushWatches();
+			expect(first).toEqual([0, 1, 2]);
+			expect(second).toEqual([0, 2]);
+		});
+	});
+});
