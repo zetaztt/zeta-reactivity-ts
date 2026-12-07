@@ -133,9 +133,9 @@ export class ResourceOwner {
 export function requireOwner(): ResourceOwner | undefined {
 	const owner = activeOwner;
 	if (!owner) {
-		reactivityConfig.reportError("当前操作需要 Scope 或 Watch 执行上下文。");
+		reactivityConfig.reportError("This operation requires a Scope or Watch context.");
 	} else if (owner.closed) {
-		reactivityConfig.reportError("正在向已释放的 Scope 或 Watch 执行上下文登记资源。");
+		reactivityConfig.reportError("Registering a resource in a disposed Scope or Watch context.");
 	}
 	return owner;
 }

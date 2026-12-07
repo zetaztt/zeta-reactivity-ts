@@ -40,10 +40,10 @@ export function tracked<This, Args extends unknown[], R>(
 	inComputedEvaluation = computedEvaluation;
 	try {
 		if (owner?.closed) {
-			reactivityConfig.reportError("正在进入已释放的 Scope 或 Watch 执行上下文。");
+			reactivityConfig.reportError("Entering a disposed Scope or Watch context.");
 		}
 		if (computedEvaluation && dependencies?.consumer.disposed) {
-			reactivityConfig.reportError("读取了已释放的 Computed。");
+			reactivityConfig.reportError("Reading from a disposed Computed.");
 		}
 		return fn.apply(thisArg, args);
 	} finally {
