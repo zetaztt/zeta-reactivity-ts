@@ -1,5 +1,4 @@
 import { ConsumerNode } from "./consumer.js";
-import { reactivityConfig } from "./config.js";
 import { activeDependencies, reactiveNode, untracked } from "./context.js";
 import { checkValueEquals } from "./equality.js";
 import type { ValueEqualsFn } from "./equality.js";
@@ -68,7 +67,6 @@ class ComputedNode<T> extends ConsumerNode<undefined> implements ProducerNode {
 	private dirty = true;
 	private lastCheckedEpoch = 0;
 	private refreshing = false;
-	private warnedDisposed = false;
 	private registration?: ResourceLink;
 
 	public constructor(
@@ -182,10 +180,6 @@ class ComputedNode<T> extends ConsumerNode<undefined> implements ProducerNode {
 		const previous = this.result;
 		let result: Result<T>;
 		try {
-			if (this.disposed && reactivityConfig.devMode && !this.warnedDisposed) {
-				this.warnedDisposed = true;
-				reactivityConfig.reportError("读取了已释放的 Computed。");
-			}
 			const value = this.computation();
 			if (previous?.ok && checkValueEquals(previous.value, value, this.options?.equalsFn)) {
 				return;

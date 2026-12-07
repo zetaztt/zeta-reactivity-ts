@@ -20,6 +20,9 @@ export function assertOutsideComputed(): void {
 	}
 }
 
+/**
+ * 在指定上下文中执行同步回调，进入时报告释放诊断，退出时恢复外层上下文。
+ */
 export function tracked<This, Args extends unknown[], R>(
 	dependencies: Dependencies | undefined,
 	owner: ResourceOwner | undefined,
@@ -38,6 +41,9 @@ export function tracked<This, Args extends unknown[], R>(
 	try {
 		if (owner?.closed) {
 			reactivityConfig.reportError("正在进入已释放的 Scope 或 Watch 执行上下文。");
+		}
+		if (computedEvaluation && dependencies?.consumer.disposed) {
+			reactivityConfig.reportError("读取了已释放的 Computed。");
 		}
 		return fn.apply(thisArg, args);
 	} finally {

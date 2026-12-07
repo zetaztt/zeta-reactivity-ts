@@ -11,7 +11,7 @@ declare const console: {
  */
 export interface ReactivityConfig {
 	/**
-	 * 启用开发诊断，默认为 false。
+	 * 保留的配置字段，默认为 false，当前仅保存设定值。
 	 */
 	devMode: boolean;
 	/**
