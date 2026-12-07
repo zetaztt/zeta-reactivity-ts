@@ -2,6 +2,7 @@
 	"name": "@zeta/reactivity",
 	"version": "0.0.0-dev.0",
 	"description": "一个与框架无关的 TypeScript 细粒度响应式库。",
+	"license": "(ISC AND MIT)",
 	"type": "module",
 	"files": [
 		"dist/index.js",

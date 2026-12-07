@@ -3,9 +3,8 @@ import { epoch } from "./producer.js";
 import type { ProducerNode } from "./producer.js";
 
 /**
- * 已登记的边按读取顺序连接到消费者，活跃时也链接到生产者。
- * 结构参照 Angular Signals 的 ReactiveLink：
- * https://github.com/angular/angular/blob/63fa515ec74cb3690c2c48587d627c0c3120d0f0/packages/core/primitives/signals/src/graph.ts
+ * 消费者按读取顺序串联已登记的依赖边，用于复用旧边和校验输入版本。
+ * 活跃订阅的边同时挂在生产者的反向链上，用于传播失效。
  */
 export class ReactiveLink {
 	public prevConsumer: ReactiveLink | undefined;

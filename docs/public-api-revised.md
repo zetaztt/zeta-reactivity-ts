@@ -190,7 +190,7 @@ Watch 收到释放请求时立即摘链并解除订阅。已开始的校验继�
 
 ## 6. 内部架构
 
-节点职责、类与工厂的组织以旧版 Zeta 为参考，核心依赖算法以会话选定的 Angular Signals `main` 提交 `63fa515ec74cb3690c2c48587d627c0c3120d0f0` 为基线。[旧版 Zeta 计算节点](https://github.com/zetaztt/zeta-reactivity-ts/blob/72f579d/src/computation.ts) · [Angular Signals 算法基线](https://github.com/angular/angular/tree/63fa515ec74cb3690c2c48587d627c0c3120d0f0/packages/core/primitives/signals/src)
+工厂提供公开句柄，运行时节点负责追踪依赖和更新，资源所有者管理清理。依赖图沿活跃订阅传播失效，并在读取 Computed 或处理已调度的 Watch 时按需校验输入版本。
 
 ### 句柄、节点与更新
 

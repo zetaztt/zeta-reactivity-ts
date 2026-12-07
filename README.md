@@ -24,7 +24,7 @@
 
 源码与测试共用根目录的 npm 包和开发依赖。`tsconfig.json` 汇总源码、测试和工具三个类型检查项目，`tsconfig.base.json` 提供共享的 ES2022、ES 模块与严格检查设置。`tsconfig.src.json` 独立检查 `src/` 并只加载 ES2022 标准库。`tsconfig.test.json` 为测试启用 Node 22 类型，并通过 `paths` 将包名解析到 `src/index.ts`。Vitest 运行测试时通过 `vitest.config.js` 中的别名加载同一入口。`tsconfig.tools.json` 使用 Node 22 类型检查 `eslint.config.ts` 和 `tsdown.config.ts`。
 
-`npm pack` 和 `npm publish` 会通过 `prepack` 重新构建。发布文件白名单只收录 `dist/index.js` 和 `dist/index.d.ts`，npm 另外收录包元数据与 README。
+`npm pack` 和 `npm publish` 会通过 `prepack` 重新构建。发布文件白名单收录 `dist/index.js` 和 `dist/index.d.ts`，npm 还会自动收录 `package.json`、README 和 [LICENSE](./LICENSE)。
 
 Agent 规则和技能分别维护在 [`.rulesync/rules/`](./.rulesync/rules/) 和 [`.rulesync/skills/`](./.rulesync/skills/)。修改后运行 `npm run rules:generate`，将源文件和生成文件一同提交。
 
