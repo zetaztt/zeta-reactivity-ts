@@ -58,4 +58,6 @@ targets:
 
 实际提交前，核对完整的 `git diff --cached`。
 
-有可提交内容时执行本地 `git commit`，沿用现有 hooks 和签名配置。成功后用 `git log -1 --oneline` 和 `git status --short` 核对并报告结果；失败时说明 Git 给出的原因。推送和改写历史各自需要明确授权。
+有可提交内容时执行本地 `git commit`，沿用现有 hooks 和签名配置。成功后用 `git log -1 --format="%h%n%B"` 读取提交哈希和完整提交消息，并用 `git status --short` 核对工作区。最终回复报告哈希和工作区状态，并用纯文本代码块原样展示提交消息的标题和正文，保留段落与换行。
+
+提交失败时说明 Git 给出的原因。推送和改写历史各自需要明确授权。
