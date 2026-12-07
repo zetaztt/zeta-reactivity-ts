@@ -1,4 +1,4 @@
-import { reactivityConfig } from "./config.js";
+import { reportError } from "./config.js";
 import { untracked } from "./context.js";
 import { microtaskWatchScheduler } from "./microtask.js";
 import type { WatchNode } from "./watch.js";
@@ -20,7 +20,7 @@ export interface WatchScheduler {
 /**
  * 将待执行的 Watch 留给调用方通过 flushWatches() 显式刷新。
  */
-export const manualWatchScheduler: WatchScheduler = {
+const manualWatchScheduler: WatchScheduler = {
 	schedule() {},
 	cancel() {},
 };
@@ -42,14 +42,16 @@ let isFlushing = false;
 
 /**
  * 取消旧调度对象安排的刷新，由新对象接管队列中待刷新的 Watch。
+ * 省略调度对象或传入空值时，待办由调用方显式刷新。
  */
-export function setWatchScheduler(scheduler: WatchScheduler): void {
-	if (scheduler === flushScheduler) {
+export function setWatchScheduler(scheduler?: WatchScheduler | null): void {
+	const nextScheduler = scheduler ?? manualWatchScheduler;
+	if (nextScheduler === flushScheduler) {
 		return;
 	}
 
 	flushScheduler.cancel();
-	flushScheduler = scheduler;
+	flushScheduler = nextScheduler;
 	scheduleWatchFlush();
 }
 
@@ -174,7 +176,7 @@ export function flushWatches(): void {
 				try {
 					executeWatch(queue.head, false);
 				} catch (error) {
-					untracked(reactivityConfig.reportError, error);
+					untracked(reportError, error);
 				}
 			}
 		}

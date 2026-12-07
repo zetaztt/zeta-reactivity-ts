@@ -5,7 +5,6 @@ import {
 	createSignal,
 	createWatch,
 	flushWatches,
-	manualWatchScheduler,
 	microtaskWatchScheduler,
 	onCleanup,
 	reactivityConfig,
@@ -15,7 +14,6 @@ import type { Scope } from "@zeta/reactivity";
 
 describe("Watch scheduling", () => {
 	let scope: Scope;
-	const defaultReportError = reactivityConfig.reportError;
 
 	beforeEach(() => {
 		scope = createScope();
@@ -23,13 +21,11 @@ describe("Watch scheduling", () => {
 
 	afterEach(() => {
 		scope.dispose();
-		reactivityConfig.reportError = defaultReportError;
-		reactivityConfig.setWatchScheduler(microtaskWatchScheduler);
 	});
 
 	describe("explicit flushes", () => {
 		beforeEach(() => {
-			reactivityConfig.setWatchScheduler(manualWatchScheduler);
+			reactivityConfig.setWatchScheduler();
 		});
 
 		it("runs a queued Watch with writes made earlier in the same round", () => {
@@ -112,7 +108,7 @@ describe("Watch scheduling", () => {
 			const seen: string[] = [];
 			runInScope(scope, () => createWatch(() => seen.push("start"), { defer: true }));
 
-			reactivityConfig.setWatchScheduler(manualWatchScheduler);
+			reactivityConfig.setWatchScheduler();
 			await Promise.resolve();
 			expect(seen).toEqual([]);
 
@@ -143,7 +139,7 @@ describe("Watch scheduling", () => {
 			runInScope(scope, () => createWatch(() => seen.push(source())));
 
 			source.set(1);
-			reactivityConfig.setWatchScheduler(manualWatchScheduler);
+			reactivityConfig.setWatchScheduler();
 			const marker = Promise.resolve().then(() => seen.push("marker"));
 			source.set(2);
 			reactivityConfig.setWatchScheduler(microtaskWatchScheduler);
@@ -157,13 +153,13 @@ describe("Watch scheduling", () => {
 			const reports: unknown[] = [];
 			const first: number[] = [];
 			const second: number[] = [];
-			reactivityConfig.reportError = error => reports.push(error);
+			reactivityConfig.setReportError(error => reports.push(error));
 			runInScope(scope, () => {
 				createWatch(() => {
 					const value = source();
 					first.push(value);
 					if (value === 1) {
-						reactivityConfig.setWatchScheduler(manualWatchScheduler);
+						reactivityConfig.setWatchScheduler();
 						throw failure;
 					}
 				});

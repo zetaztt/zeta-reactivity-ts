@@ -1,4 +1,4 @@
-import { reactivityConfig } from "./config.js";
+import { reportError } from "./config.js";
 import type { Dependencies } from "./dependencies.js";
 import type { ResourceOwner } from "./owner.js";
 
@@ -40,10 +40,10 @@ export function tracked<This, Args extends unknown[], R>(
 	inComputedEvaluation = computedEvaluation;
 	try {
 		if (owner?.closed) {
-			reactivityConfig.reportError("Entering a disposed Scope or Watch context.");
+			reportError("Entering a disposed Scope or Watch context.");
 		}
 		if (computedEvaluation && dependencies?.consumer.disposed) {
-			reactivityConfig.reportError("Reading from a disposed Computed.");
+			reportError("Reading from a disposed Computed.");
 		}
 		return fn.apply(thisArg, args);
 	} finally {

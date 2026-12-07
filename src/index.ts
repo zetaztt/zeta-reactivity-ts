@@ -1,6 +1,6 @@
 export { reactivityConfig } from "./config.js";
 export type { ReactivityConfig } from "./config.js";
-export { flushWatches, manualWatchScheduler } from "./watch-scheduler.js";
+export { flushWatches } from "./watch-scheduler.js";
 export type { WatchScheduler } from "./watch-scheduler.js";
 export { microtaskWatchScheduler } from "./microtask.js";
 export { checkValueEquals } from "./equality.js";

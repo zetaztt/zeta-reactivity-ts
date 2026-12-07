@@ -53,13 +53,12 @@ export interface WatchScheduler {
 }
 
 export declare const microtaskWatchScheduler: WatchScheduler;
-export declare const manualWatchScheduler: WatchScheduler;
 
 export interface ReactivityConfig {
   devMode: boolean;
-  setWatchScheduler(scheduler: WatchScheduler): void;
-  reportError: (error: unknown) => void;
-  valueEqualsFn: ValueEqualsFn<unknown>;
+  setWatchScheduler(scheduler?: WatchScheduler | null): void;
+  setReportError(handler?: ((error: unknown) => void) | null): void;
+  setValueEqualsFn(equalsFn?: ValueEqualsFn<unknown> | null): void;
 }
 
 export declare const reactivityConfig: ReactivityConfig;
@@ -109,16 +108,16 @@ export declare function flushWatches(): void;
 
 ## 2. 全局配置与宿主调度
 
-`reactivityConfig` 是引用固定的普通对象。应用可直接读写 `devMode`、`reportError` 和 `valueEqualsFn`，并通过 `setWatchScheduler()` 安装刷新策略。读写配置独立于响应式依赖。
+`reactivityConfig` 是引用固定的普通对象。应用可直接读写 `devMode`，并通过下表中的方法设置其余配置。这些方法都接受省略参数、`undefined` 或 `null`。配置独立于响应式依赖。
 
 | 入口 | 默认行为与生效时机 |
 | --- | --- |
 | `devMode` | 保留的配置字段，默认为 `false`，当前仅保存设定值。 |
-| `setWatchScheduler(scheduler)` | 默认使用 `microtaskWatchScheduler`。更换策略使旧策略已安排的回调失效，保留待办，并由新策略接管。安装同一对象无副作用。正在执行的一轮照常结束，随后按新策略处理剩余工作。 |
-| `reportError` | 默认为 `console.error`。接收运行时诊断字符串，以及调度层和资源清理捕获的原始异常。报告函数须正常返回。 |
-| `valueEqualsFn` | 默认为 `Object.is`。替换后从下一次实际比较起生效，配置赋值本身不会使 Computed 失效或触发 Watch。 |
+| `setWatchScheduler(scheduler)` | 初始使用 `microtaskWatchScheduler`，设置为空后改为手动刷新。更换策略使旧策略已安排的回调失效，保留待办，并由新策略接管。安装同一对象无副作用。正在执行的一轮照常结束，随后按新策略处理剩余工作。 |
+| `setReportError(handler)` | 初始及设置为空时使用 `console.error`。接收运行时诊断字符串，以及调度层和资源清理捕获的原始异常。报告函数须正常返回。 |
+| `setValueEqualsFn(equalsFn)` | 初始及设置为空时使用 `Object.is`。替换后从下一次实际比较起生效，设置本身不会使 Computed 失效或触发 Watch。 |
 
-`WatchScheduler.schedule(flush)` 安排稍后执行传入的单轮刷新函数，并合并同一次刷新前的重复请求。`cancel()` 使此前安排的回调失效，可重复调用。内置策略 `microtaskWatchScheduler` 和 `manualWatchScheduler` 都可直接传给 `setWatchScheduler()`。微任务策略将请求合并到一个微任务，每个有效预约推进一轮。手动策略将待办留给宿主显式调用 `flushWatches()`。安装策略本身不会同步执行 Watch。宿主也可实现自己的延后刷新策略。采用任何策略时，显式刷新都可同步提前处理待办。策略须让过期回调失效，避免抢先执行后续新预约。
+`WatchScheduler.schedule(flush)` 安排稍后执行传入的单轮刷新函数，并合并同一次刷新前的重复请求。`cancel()` 使此前安排的回调失效，可重复调用。传入 `microtaskWatchScheduler` 可启用微任务策略，将请求合并到一个微任务，每个有效预约推进一轮。调用 `setWatchScheduler()` 可启用手动策略，将待办留给宿主显式调用 `flushWatches()`。安装策略本身不会同步执行 Watch。宿主也可实现自己的延后刷新策略。采用任何策略时，显式刷新都可同步提前处理待办。策略须让过期回调失效，避免抢先执行后续新预约。
 
 ## 3. 值、依赖与相等性
 
@@ -143,7 +142,7 @@ Signal 写入、Computed 结果比较和 `checkValueEquals` 共用判等规则�
 - **无活跃订阅者。** 最后一条订阅边摘除后，Computed 立即断开上游订阅，保留输入记录供后续读取按需校验。活跃消费者首次读取它时，可以在刷新前通过临时边接通上游订阅。Scope 或 Watch 持有 Computed 只决定其释放时机。
 - **异常与循环。** 求值或比较抛错时，缓存原始异常并保留本轮已读依赖。输入未变时重抛同一异常，相关输入变化后下次读取可以重试。`c()` 读取缓存异常时先登记外层依赖，再抛错，所以外层捕获后仍能观察恢复。若抛错前没有读取响应式输入，则没有依赖变化可触发重试。`undefined` 是合法的成功值。同一个 Computed 在校验或求值期间再次进入刷新时会报循环错误。
 - **纯计算。** 求值函数及比较器必须无副作用。求值可能被跳过或再次执行，调用方不可依赖其执行次数、时机或顺序。开发和生产环境都按正常的 Signal 写入规则处理写入，没有按当前执行上下文拦截写入的权限检查。带副作用的 Computed 不享有额外的缓存一致性、补跑、收敛或回滚保证。
-- **释放后读取。** `c()` 与 `c.peek()` 每次都重新求值，跳过输入校验和依赖登记。结果仍按正常规则判等并更新缓存，等价时返回上次保存的值或引用。求值和比较异常仍传给调用者。每次读取已释放的 Computed 都会通过 `reportError` 报告警告。
+- **释放后读取。** `c()` 与 `c.peek()` 每次都重新求值，跳过输入校验和依赖登记。结果仍按正常规则判等并更新缓存，等价时返回上次保存的值或引用。求值和比较异常仍传给调用者。每次读取已释放的 Computed 都会调用当前的错误报告函数发出警告。
 
 ## 4. 同步上下文与资源所有权
 
@@ -185,7 +184,7 @@ Watch 收到释放请求时立即摘链并解除订阅。已开始的校验继�
 | --- | --- |
 | `createScope(fn)` 初始化或 `createWatch(fn)` 同步首跑 | 先释放已接管的资源；Watch 同时解除已建立的订阅。向创建者抛出原始异常。 |
 | 主动调用 `watch()` 或读取 Computed | 正文或求值异常直接传给调用者。 |
-| 手动、微任务或自定义策略触发的刷新，包括 `defer` 首跑 | 先结束出错 Watch 的本次待办，再立即用 `reactivityConfig.reportError` 报告原始异常，继续本轮其余独立工作。主动调用的异常若逸出一个被调度的 Watch，同样由刷新层报告。 |
+| 手动、微任务或自定义策略触发的刷新，包括 `defer` 首跑 | 先结束出错 Watch 的本次待办，再立即调用当前的错误报告函数报告原始异常，继续本轮其余独立工作。主动调用的异常若逸出一个被调度的 Watch，同样由刷新层报告。 |
 | 资源清理，包括初始化失败后的清理 | 每个异常独立报告，继续清理其余资源。 |
 
 ## 6. 内部架构
@@ -243,13 +242,12 @@ import {
   createSignal,
   createWatch,
   flushWatches,
-  manualWatchScheduler,
   microtaskWatchScheduler,
   onCleanup,
   reactivityConfig,
 } from "@zeta/reactivity";
 
-reactivityConfig.setWatchScheduler(manualWatchScheduler);
+reactivityConfig.setWatchScheduler();
 
 const items = createSignal<string[]>([]);
 const seen: number[] = [];

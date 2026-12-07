@@ -5,8 +5,6 @@ import {
 	createSignal,
 	createWatch,
 	flushWatches,
-	manualWatchScheduler,
-	microtaskWatchScheduler,
 	onCleanup,
 	reactivityConfig,
 	runInScope,
@@ -49,8 +47,7 @@ describe("untracked", () => {
 		const refresh = createSignal(0);
 		const doubled = createComputed(() => count() * 2);
 		const seen: number[] = [];
-		reactivityConfig.setWatchScheduler(manualWatchScheduler);
-		onTestFinished(() => reactivityConfig.setWatchScheduler(microtaskWatchScheduler));
+		reactivityConfig.setWatchScheduler();
 		const watch = createWatch(() => seen.push(refresh() + untracked(doubled)));
 		onTestFinished(watch.dispose);
 
@@ -87,12 +84,8 @@ describe("untracked", () => {
 	});
 
 	it("isolates the enclosing Scope and restores it after the callback", () => {
-		const previousReportError = reactivityConfig.reportError;
 		const reportError = vi.fn();
-		reactivityConfig.reportError = reportError;
-		onTestFinished(() => {
-			reactivityConfig.reportError = previousReportError;
-		});
+		reactivityConfig.setReportError(reportError);
 		const scope = createScope();
 		onTestFinished(scope.dispose);
 		const ignoredCleanup = vi.fn();
@@ -159,12 +152,8 @@ describe("while a Computed is evaluating", () => {
 	});
 
 	it("allows resource creation in a comparator and honors an explicitly chosen Scope", () => {
-		const previousReportError = reactivityConfig.reportError;
 		const reportError = vi.fn();
-		reactivityConfig.reportError = reportError;
-		onTestFinished(() => {
-			reactivityConfig.reportError = previousReportError;
-		});
+		reactivityConfig.setReportError(reportError);
 		const scope = createScope();
 		onTestFinished(scope.dispose);
 		const cleanup = vi.fn();

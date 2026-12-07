@@ -5,8 +5,6 @@ import {
 	createSignal,
 	createWatch,
 	flushWatches,
-	manualWatchScheduler,
-	microtaskWatchScheduler,
 	onCleanup,
 	reactivityConfig,
 	runInScope,
@@ -15,17 +13,14 @@ import type { Scope } from "@zeta/reactivity";
 
 describe("Watch", () => {
 	let scope: Scope;
-	const defaultReportError = reactivityConfig.reportError;
 
 	beforeEach(() => {
-		reactivityConfig.setWatchScheduler(manualWatchScheduler);
+		reactivityConfig.setWatchScheduler();
 		scope = createScope();
 	});
 
 	afterEach(() => {
 		scope.dispose();
-		reactivityConfig.reportError = defaultReportError;
-		reactivityConfig.setWatchScheduler(microtaskWatchScheduler);
 	});
 
 	it("runs synchronously once without dependencies", () => {
@@ -173,7 +168,7 @@ describe("Watch", () => {
 
 	it("allows a manual run after disposal and immediately cleans up that run", () => {
 		const reportError = vi.fn();
-		reactivityConfig.reportError = reportError;
+		reactivityConfig.setReportError(reportError);
 		const count = createSignal(0);
 		const seen: number[] = [];
 		const cleanup = vi.fn();
@@ -200,7 +195,7 @@ describe("Watch", () => {
 	describe("errors", () => {
 		it("releases partial resources and rethrows the original synchronous initialization error", () => {
 			const reportError = vi.fn();
-			reactivityConfig.reportError = reportError;
+			reactivityConfig.setReportError(reportError);
 			const trigger = createSignal(0);
 			const failure = new Error("watch initialization failed");
 			const cleanupError = new Error("cleanup failed");
@@ -226,7 +221,7 @@ describe("Watch", () => {
 			const count = createSignal(0);
 			const failure = new Error("watch run failed");
 			const reportError = vi.fn();
-			reactivityConfig.reportError = reportError;
+			reactivityConfig.setReportError(reportError);
 			const watch = runInScope(scope, () => createWatch(() => {
 				if (count() === 1) {
 					throw failure;
@@ -244,7 +239,7 @@ describe("Watch", () => {
 			const failure = new Error("watch run failed");
 			const seen: unknown[] = [];
 			const runs: number[] = [];
-			reactivityConfig.reportError = error => seen.push(error);
+			reactivityConfig.setReportError(error => seen.push(error));
 			runInScope(scope, () => {
 				createWatch(() => {
 					const value = count();

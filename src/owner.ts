@@ -1,4 +1,4 @@
-import { reactivityConfig } from "./config.js";
+import { reportError } from "./config.js";
 import { activeOwner, assertOutsideComputed, untracked } from "./context.js";
 
 interface ResourceLinkList {
@@ -51,7 +51,7 @@ function runCleanup(dispose: () => void): void {
 	try {
 		dispose();
 	} catch (error) {
-		reactivityConfig.reportError(error);
+		reportError(error);
 	}
 }
 
@@ -133,9 +133,9 @@ export class ResourceOwner {
 export function requireOwner(): ResourceOwner | undefined {
 	const owner = activeOwner;
 	if (!owner) {
-		reactivityConfig.reportError("This operation requires a Scope or Watch context.");
+		reportError("This operation requires a Scope or Watch context.");
 	} else if (owner.closed) {
-		reactivityConfig.reportError("Registering a resource in a disposed Scope or Watch context.");
+		reportError("Registering a resource in a disposed Scope or Watch context.");
 	}
 	return owner;
 }

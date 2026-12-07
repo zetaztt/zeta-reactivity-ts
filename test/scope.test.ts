@@ -48,12 +48,8 @@ describe("Scope", () => {
 	});
 
 	it("requires explicit reentry to register cleanup after await", async () => {
-		const previousReportError = reactivityConfig.reportError;
 		const reportError = vi.fn();
-		reactivityConfig.reportError = reportError;
-		onTestFinished(() => {
-			reactivityConfig.reportError = previousReportError;
-		});
+		reactivityConfig.setReportError(reportError);
 		const scope = createScope();
 		onTestFinished(scope.dispose);
 		const ownedCleanup = vi.fn();
@@ -74,12 +70,8 @@ describe("Scope", () => {
 	});
 
 	it("cleans up partial initialization before rethrowing the original error", () => {
-		const previousReportError = reactivityConfig.reportError;
 		const reportError = vi.fn();
-		reactivityConfig.reportError = reportError;
-		onTestFinished(() => {
-			reactivityConfig.reportError = previousReportError;
-		});
+		reactivityConfig.setReportError(reportError);
 		const initError = new Error("scope initialization");
 		const cleanupError = new Error("scope cleanup");
 		const childError = new Error("child cleanup");

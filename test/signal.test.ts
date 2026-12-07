@@ -5,8 +5,6 @@ import {
 	createSignal,
 	createWatch,
 	flushWatches,
-	manualWatchScheduler,
-	microtaskWatchScheduler,
 	reactivityConfig,
 } from "@zeta/reactivity";
 
@@ -66,13 +64,9 @@ describe("Signal", () => {
 	});
 
 	it("uses the current global comparator for an existing Signal", () => {
-		const previous = reactivityConfig.valueEqualsFn;
-		onTestFinished(() => {
-			reactivityConfig.valueEqualsFn = previous;
-		});
 		const value = createSignal(1);
 
-		reactivityConfig.valueEqualsFn = () => true;
+		reactivityConfig.setValueEqualsFn(() => true);
 		value.set(2);
 		expect(value()).toBe(1);
 	});
@@ -92,8 +86,7 @@ describe("Signal", () => {
 			const original = { count: 0 };
 			const state = createSignal(original);
 			const seen: number[] = [];
-			reactivityConfig.setWatchScheduler(manualWatchScheduler);
-			onTestFinished(() => reactivityConfig.setWatchScheduler(microtaskWatchScheduler));
+			reactivityConfig.setWatchScheduler();
 			const watch = createWatch(() => seen.push(state.value.count));
 			onTestFinished(watch.dispose);
 
@@ -113,8 +106,7 @@ describe("Signal", () => {
 			const state = createSignal({ count: 0 });
 			const seen: number[] = [];
 			const failure = new Error("incomplete mutation");
-			reactivityConfig.setWatchScheduler(manualWatchScheduler);
-			onTestFinished(() => reactivityConfig.setWatchScheduler(microtaskWatchScheduler));
+			reactivityConfig.setWatchScheduler();
 			const watch = createWatch(() => seen.push(state.value.count));
 			onTestFinished(watch.dispose);
 

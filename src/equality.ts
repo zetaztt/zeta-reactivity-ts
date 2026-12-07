@@ -1,4 +1,4 @@
-import { reactivityConfig } from "./config.js";
+import { valueEqualsFn } from "./config.js";
 import { untracked } from "./context.js";
 
 /**
@@ -21,5 +21,5 @@ export function checkValueEquals<T>(oldValue: T, newValue: T, equalsFn?: ValueEq
 		return false;
 	}
 
-	return untracked(equalsFn ?? reactivityConfig.valueEqualsFn, oldValue, newValue);
+	return untracked(equalsFn ?? valueEqualsFn, oldValue, newValue);
 }

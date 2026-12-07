@@ -2,7 +2,7 @@
 
 面向浏览器和 Node.js 的细粒度响应式库，独立于 UI 框架。通过 `createSignal` 保存响应值，`createComputed` 按需派生值，`createScope` 管理 `createWatch` 及其资源。
 
-每次读取已释放的 Computed 都会通过 `reactivityConfig.reportError` 报告警告。
+每次读取已释放的 Computed 都会报告警告。可通过 `reactivityConfig.setReportError()` 指定报告函数。
 
 ## 本地开发
 

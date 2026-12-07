@@ -5,8 +5,6 @@ import {
 	createSignal,
 	createWatch,
 	flushWatches,
-	manualWatchScheduler,
-	microtaskWatchScheduler,
 	onCleanup,
 	reactivityConfig,
 	runInScope,
@@ -79,8 +77,7 @@ describe("Computed", () => {
 		const right = createComputed(() => source() * 2);
 		const pair = createComputed(() => [left(), right()]);
 		const seen: number[][] = [];
-		reactivityConfig.setWatchScheduler(manualWatchScheduler);
-		onTestFinished(() => reactivityConfig.setWatchScheduler(microtaskWatchScheduler));
+		reactivityConfig.setWatchScheduler();
 		const watch = createWatch(() => seen.push(pair()));
 		onTestFinished(watch.dispose);
 
@@ -103,8 +100,7 @@ describe("Computed", () => {
 			});
 			const initial = parity();
 			const events: string[] = [];
-			reactivityConfig.setWatchScheduler(manualWatchScheduler);
-			onTestFinished(() => reactivityConfig.setWatchScheduler(microtaskWatchScheduler));
+			reactivityConfig.setWatchScheduler();
 			const watch = createWatch(() => {
 				const label = parity().even ? "even" : "odd";
 				events.push(label);
@@ -123,16 +119,12 @@ describe("Computed", () => {
 		});
 
 		it("uses a changed global comparator on the next comparison", () => {
-			const previous = reactivityConfig.valueEqualsFn;
-			onTestFinished(() => {
-				reactivityConfig.valueEqualsFn = previous;
-			});
 			const source = createSignal(1, Object.is);
 			const calculate = vi.fn(() => source());
 			const derived = createComputed(calculate);
 
 			expect(derived()).toBe(1);
-			reactivityConfig.valueEqualsFn = () => true;
+			reactivityConfig.setValueEqualsFn(() => true);
 			expect(derived()).toBe(1);
 			expect(calculate).toHaveBeenCalledTimes(1);
 
@@ -273,8 +265,7 @@ describe("Computed", () => {
 			const firstChild = parent();
 			const derived = createComputed(() => parent()());
 			const seen: number[] = [];
-			reactivityConfig.setWatchScheduler(manualWatchScheduler);
-			onTestFinished(() => reactivityConfig.setWatchScheduler(microtaskWatchScheduler));
+			reactivityConfig.setWatchScheduler();
 			onTestFinished(owner.dispose);
 			const watch = createWatch(() => seen.push(parent()()));
 			onTestFinished(watch.dispose);
