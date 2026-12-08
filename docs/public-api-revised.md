@@ -131,7 +131,7 @@ export declare function flushWatches(): void;
 
 ### 相等性
 
-Signal 写入、Computed 结果比较和 `checkValueEquals` 共用判等规则。先按 `Object.is(oldValue, newValue)` 判断；若尚未判等且两个值都既非 `null` 也非 `undefined`，再调用实例比较器，缺少实例比较器时使用当前全局比较器。比较器的参数依次是旧值、新值。
+Signal 写入、Computed 结果比较和 `checkValueEquals` 共用判等规则。先按 `Object.is(oldValue, newValue)` 判断。若尚未判等且两个值都既非 `null` 也非 `undefined`，优先选择实例比较器，缺少实例比较器时选择当前全局比较器。选中的比较器是 `Object.is` 时直接使用首次比较的结果，否则以旧值、新值为参数调用比较器。
 
 比较器应无副作用，在 `untracked` 中执行，按顶层规则隔离外层依赖收集、资源所有权和 Computed 求值上下文。比较器读取一个需要求值的 Computed 时，该 Computed 仍可跟踪自己的输入。Signal 比较失败时保留旧值并将异常抛给写入方。Computed 比较失败按求值异常处理。直接调用 `checkValueEquals` 时，比较异常直接传给调用者。
 
@@ -193,12 +193,12 @@ Watch 收到释放请求时立即摘链并解除订阅。已开始的校验继�
 
 ### 句柄、节点与更新
 
-- 工厂创建公开句柄。Signal、Computed 和 Watch 的可调用句柄通过同一个内部 `Symbol` 直接保存运行时节点，该属性不可枚举、不可写。`Scope` 是接口，工厂返回普通对象，用模块私有符号直接持有 `ResourceOwner`。进入 Scope 的入口从该对象取得所有者，交给 `tracked()` 执行。
+- 工厂创建公开句柄。Signal、Computed 和 Watch 的可调用句柄通过同一个内部 `Symbol` 直接保存运行时节点，该属性不可枚举、不可写。`Scope` 是接口，工厂返回普通对象，用模块私有符号直接持有 `ResourceOwner`。进入 Scope 的入口从该对象取得所有者，交给 `runInContext()` 执行。
 - `ProducerNode` 是内部角色接口。Signal 和 Computed 节点本身实现它，持有输出版本和活跃订阅链。`ReactiveLink` 直接连接实际生产者与实际计算消费者。
 - Computed 和 Watch 继承 `ConsumerNode`。基类持有 `Dependencies`、最近收到的通知 Epoch 和释放状态。Watch 提供自己的 `ResourceOwner`，由基类在释放时关闭。
 - `consumerMarkDirty()` 记录通知 Epoch 后调用节点的 `markDirty()`。Computed 标记缓存待校验，Watch 请求入队。生产者沿 Computed 的反向订阅链继续传播。节点实际释放时先标记 `disposed`，再调用 `onDispose()`，最后解除输入依赖并关闭其资源所有者。Watch 保留回调并在释放钩子中摘链。Computed 在释放钩子中发布失效、断开反向订阅并解除资源登记。
 - Computed 的 `get()` 在刷新前查找旧边，缺边时创建临时边，并为活跃消费者提前挂接。刷新后确认节点存活，登记外层依赖和实际读取的版本，再按需补发通知。`isPending` 用于区分待登记的新边与旧边，`hasPendingAttachment` 标记需要由 `finally` 清理的临时挂接。最后取出值或抛出缓存的异常。工厂用 `untracked(get)` 实现 `peek()`。`updateValue()` 在检查缓存前拦截重入，并在退出时清除刷新标记。已释放的 Computed 每次读取都会经过这条刷新路径。
-- Computed 校验输入，按需调用 `recomputeValue()` 求值并缓存 `Result<T>`。结果以 `ok` 区分成功值与原始异常。结果等价或重算抛出同一个异常时保留原结果与版本，存活节点的结果发生变化时才递增输出版本。释放时保留最后一次缓存，供已发起的读取和后续判等使用。缓存随节点一起回收。
+- Computed 校验输入，按需调用 `recomputeValue()` 求值。首次求值创建 `Result<T>`，后续就地更新同一个缓存对象。成功值和原始异常都保存在 `value`，由 `ok` 区分。结果等价或重算抛出同一个异常时保留原结果与版本，存活节点的结果发生变化时才递增输出版本。释放时保留最后一次缓存，供已发起的读取和后续判等使用。缓存随节点一起回收。
 - Watch 的手动执行和调度执行都通过调度模块的 `executeWatch()` 进入自身的 `run(force)`。首跑与手动执行直接运行正文，后续调度先校验输入版本。实际执行时先清理上一轮资源，再收集本轮依赖。正文抛错仍保留本轮已读输入，供后续调度校验。已释放 Watch 的手动执行跳过校验和依赖登记。
 
 ### 依赖链与失效传播
@@ -206,7 +206,7 @@ Watch 收到释放请求时立即摘链并解除订阅。已开始的校验继�
 | 模块 | 状态与职责 |
 | --- | --- |
 | `dependencies.ts` | `Dependencies` 管理计算的有序输入链 `producers`。收集期间，`producers.tail` 指向本轮已确认前缀的末端，便于按读取顺序复用旧边并裁剪未读后缀。`findReusableProducerLink` 为 Computed 查找可复用的旧边，缺边时由 `get()` 创建并按需挂接。刷新后 `recordProducerRead` 使用同一条边，通过 `isPending` 区分待接入的新边与旧边。本轮已确认的边保留首次读取的版本和 Epoch。Signal 直接调用 `producerAccessed`。消费者已释放时跳过登记。`collect` 封装同步收集边界，异常退出仍保留已经读取的依赖，释放后的节点不会在退出时重挂订阅。 |
-| `reactive-link.ts` | `ReactiveLink` 记录生产者、消费者、观察版本及复用所需的 Epoch。`ReactiveLinkList` 统一表示链表的 `head` 和 `tail`，供消费者的单向输入链和生产者的双向活跃订阅链各自持有。临时边只挂在生产者一侧。`producerAddLiveConsumer()` 挂接一条反向边，`producerRemoveLiveConsumerLinks()` 沿一段输入链摘除反向边。首条边接入或最后一条边离开时，`propagateLinkLiveness()` 迭代更新上游订阅。`producerClearConsumerLinks()` 在 Computed 释放时清空其反向订阅链，消费者仍保留输入边。 |
+| `reactive-link.ts` | `ReactiveLink` 记录生产者、消费者、观察版本及复用所需的 Epoch。`ReactiveLinkList` 统一表示链表的 `head` 和 `tail`，供消费者的单向输入链和生产者的双向活跃订阅链各自持有。临时边只挂在生产者一侧。`producerAddLiveConsumer()` 挂接一条反向边，`producerRemoveLiveConsumerLinks()` 沿一段输入链摘除反向边。首条边接入或最后一条边离开时，`propagateLinkLiveness()` 先递归更新该节点的上游订阅，再处理下一条同级输入边。调用栈随传播深度增长。`producerClearConsumerLinks()` 在 Computed 释放时清空其反向订阅链，消费者仍保留输入边。 |
 | `producer.ts` | `ProducerNode` 和全局 `epoch`。源值发生变化或 Computed 释放时，`producerChanged` 推进节点版本和全局 Epoch，再通过 `producerNotifyConsumers` 沿活跃订阅传播失效。读取 Computed 或处理 Watch 时才拉取上游版本。 |
 
 存活 Watch 始终是活跃订阅的终点。消费者需要新边时，Computed 的 `get()` 在刷新前创建临时边，活跃时先接通上游。临时边在登记前不属于消费者的输入链，因此 `get()` 对照刷新前的挂接状态和消费者当前的冷热状态，补挂或摘除反向订阅。已挂接但未登记的临时边在读取退出时摘除。反向链上的最后一条边一经摘除，Computed 就转冷并断开上游，即使一次刷新仍在执行。从冷转热时用全局 Epoch 补查冷期间可能错过的写入。
@@ -217,11 +217,11 @@ Watch 收到释放请求时立即摘链并解除订阅。已开始的校验继�
 
 ### 上下文与资源
 
-`tracked` 管理 `activeDependencies`、`activeOwner` 和当前 owner 的执行计数，在 `finally` 中恢复外层上下文并结算计数。Signal 和 Computed 读取时直接向当前消费者的依赖收集器登记。依赖收集器通过计算消费者创建图上的连接和传递失效。
+`runInContext()` 管理 `activeDependencies`、`activeOwner` 和当前 owner 的执行计数，在 `finally` 中恢复外层上下文并结算计数。Signal 和 Computed 读取时直接向当前消费者的依赖收集器登记。依赖收集器通过计算消费者创建图上的连接和传递失效。
 
-`tracked` 接收 `computedEvaluation`，在同步回调期间设置求值状态，退出时恢复外层状态。Computed 的正常求值和释放后求值启用该状态。`runInScope`、Watch 正文和 `untracked` 以普通上下文运行回调，比较器也通过 `untracked` 执行。
+`runInContext()` 接收 `computedEvaluation`，在同步回调期间设置求值状态，退出时恢复外层状态。Computed 的正常求值和释放后求值启用该状态。Scope、Watch 正文和 `untracked` 以普通上下文运行回调，定制比较器也通过 `untracked` 执行。公开的可变参数入口直接传入已收集的参数数组，Watch 和 Computed 的无参回调通过 `tracked()` 复用共享空数组。
 
-`tracked` 在设置上下文后、执行回调前报告释放诊断。Scope 和 Watch 检查当前 owner 是否已关闭。Computed 检查依赖收集器所属节点是否已释放。
+`runInContext()` 在设置上下文后、执行回调前报告释放诊断。Scope 和 Watch 检查当前 owner 是否已关闭。Computed 检查依赖收集器所属节点是否已释放。
 
 `ResourceOwner` 管理资源登记、所有权深度、执行计数和关闭状态。`register(dispose)` 通常尾插并返回可 O(1) 注销的 `ResourceLink`，已关闭且空闲时则立即执行清理并返回 `undefined`。注销只摘链，可重复调用。`cleanup()` 先取走旧批次，再反复摘下当前链头并执行清理，回调删除的后续登记会被跳过。`close()` 标记关闭并立即解除父级登记，空闲时同步清理，执行中由计数归零时清理。
 
@@ -231,7 +231,7 @@ Watch 收到释放请求时立即摘链并解除订阅。已开始的校验继�
 
 每轮先按深度记录有待办的键，轮到某层时才从 `pendingQueuesByDepth` 摘出对应链并置为 `currentQueue`。`isFlushing` 在调用宿主策略的 `cancel()` 前设置，在 `finally` 中复位。刷新期间拒绝嵌套刷新，新增调度请求由本轮收尾统一处理。`executing` 防止同一个 Watch 在一轮执行及其退出清理期间重入，并吸收执行期间的通知。`tracked()` 包住正文，负责 owner 的执行计数和资源清理。`executeWatch()` 先把当前 Watch 摘链，再执行 `run(force)`。手动调用传入 `true`，调度执行传入 `false`。`resetWatches()` 取消刷新预约并清空当前链及待办链，保留存活 Watch 的输入订阅。
 
-`microtask.ts` 提供共享的微任务策略对象，预约标记由模块持有。标记区分新旧回调，保证取消后重新安排时，旧微任务不会提早执行新预约。宿主策略决定何时调用稳定的 `flushWatches` 回调，队列模块决定一轮包含哪些深度以及如何执行。
+`microtask.ts` 提供共享的微任务策略对象，通过宿主的 `queueMicrotask()` 安排刷新。模块持有的预约标记区分新旧回调，保证取消后重新安排时，旧微任务不会提早执行新预约。宿主策略决定何时调用稳定的 `flushWatches` 回调，队列模块决定一轮包含哪些深度以及如何执行。逸出微任务回调的异常由宿主按未捕获异常报告。
 
 ## 7. 使用示例
 

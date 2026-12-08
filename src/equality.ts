@@ -21,5 +21,9 @@ export function checkValueEquals<T>(oldValue: T, newValue: T, equalsFn?: ValueEq
 		return false;
 	}
 
-	return untracked(equalsFn ?? valueEqualsFn, oldValue, newValue);
+	const compare = equalsFn ?? valueEqualsFn;
+	if (compare === Object.is) {
+		return false;
+	}
+	return untracked(compare, oldValue, newValue);
 }

@@ -36,11 +36,12 @@ export interface ComputedOptions<T> {
 	equalsFn?: ValueEqualsFn<T>;
 }
 
-type Result<T> = { ok: true; value: T } | { ok: false; error: unknown };
+// 成功值和异常共用 value，使缓存对象能原地切换结果类型。
+type Result<T> = { ok: true; value: T } | { ok: false; value: unknown };
 
 function unwrapResult<T>(result: Result<T>): T {
 	if (!result.ok) {
-		throw result.error;
+		throw result.value;
 	}
 	return result.value;
 }
@@ -177,21 +178,28 @@ class ComputedNode<T> extends ConsumerNode<undefined> implements ProducerNode {
 	}
 
 	private recomputeValue(): void {
-		const previous = this.result;
-		let result: Result<T>;
 		try {
 			const value = this.computation();
-			if (previous?.ok && checkValueEquals(previous.value, value, this.options?.equalsFn)) {
+			if (this.result?.ok && checkValueEquals(this.result.value, value, this.options?.equalsFn)) {
 				return;
 			}
-			result = { ok: true, value };
+			if (this.result) {
+				this.result.value = value;
+				this.result.ok = true;
+			} else {
+				this.result = { ok: true, value };
+			}
 		} catch (error) {
-			if (previous?.ok === false && Object.is(previous.error, error)) {
+			if (this.result?.ok === false && Object.is(this.result.value, error)) {
 				return;
 			}
-			result = { ok: false, error };
+			if (this.result) {
+				this.result.value = error;
+				this.result.ok = false;
+			} else {
+				this.result = { ok: false, value: error };
+			}
 		}
-		this.result = result;
 		if (!this.disposed) {
 			this.version++;
 		}

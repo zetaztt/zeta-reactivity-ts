@@ -10,6 +10,7 @@ export const reactiveNode = Symbol("reactiveNode");
 export let activeDependencies: Dependencies | undefined;
 export let activeOwner: ResourceOwner | undefined;
 let inComputedEvaluation = false;
+const emptyArgs: [] = [];
 
 /**
  * 拦截 Computed 求值中需要显式资源归属的入口。
@@ -23,13 +24,13 @@ export function assertOutsideComputed(): void {
 /**
  * 在指定上下文中执行同步回调，进入时报告释放诊断，退出时恢复外层上下文。
  */
-export function tracked<This, Args extends unknown[], R>(
+export function runInContext<This, Args extends unknown[], R>(
 	dependencies: Dependencies | undefined,
 	owner: ResourceOwner | undefined,
 	computedEvaluation: boolean,
 	fn: (this: This, ...args: Args) => R,
 	thisArg: This,
-	...args: Args
+	args: Args,
 ): R {
 	const previousDependencies = activeDependencies;
 	const previousOwner = activeOwner;
@@ -55,10 +56,23 @@ export function tracked<This, Args extends unknown[], R>(
 }
 
 /**
+ * 在指定上下文中执行 Watch 或 Computed 的无参回调，复用共享空参数数组。
+ */
+export function tracked<This, R>(
+	dependencies: Dependencies,
+	owner: ResourceOwner | undefined,
+	computedEvaluation: boolean,
+	fn: (this: This) => R,
+	thisArg: This,
+): R {
+	return runInContext(dependencies, owner, computedEvaluation, fn, thisArg, emptyArgs);
+}
+
+/**
  * 按顶层规则执行同步回调，隔离外层依赖、资源所有权和 Computed 求值上下文。
  */
 export function untracked<Args extends unknown[], R>(fn: (...args: Args) => R, ...args: Args): R {
-	return untrackedApply(fn, undefined, ...args);
+	return runInContext(undefined, undefined, false, fn, undefined, args);
 }
 
 /**
@@ -69,5 +83,5 @@ export function untrackedApply<This, Args extends unknown[], R>(
 	thisArg: This,
 	...args: Args
 ): R {
-	return tracked(undefined, undefined, false, fn, thisArg, ...args);
+	return runInContext(undefined, undefined, false, fn, thisArg, args);
 }

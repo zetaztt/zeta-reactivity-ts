@@ -100,19 +100,15 @@ export function producerRemoveLiveConsumerLinks(first: ReactiveLink | undefined)
 	propagateLinkLiveness(first, false);
 }
 
-/** 首入或末出的连锁切换沿输入传播，同一次操作只会向同一方向变化。 */
+/**
+ * 首入或末出的连锁切换沿输入链深度优先传播，同一次操作只会向同一方向变化。
+ * 同级输入用循环处理，调用栈随上游传播深度增长。
+ */
 function propagateLinkLiveness(first: ReactiveLink | undefined, live: boolean): void {
-	if (!first) {
-		return;
-	}
-
-	const pending = [first];
-	for (const head of pending) {
-		for (let link: ReactiveLink | undefined = head; link; link = link.nextProducer) {
-			const next = live ? link.attachToProducer() : link.detachFromProducer();
-			if (next) {
-				pending.push(next);
-			}
+	for (let link = first; link; link = link.nextProducer) {
+		const upstream = live ? link.attachToProducer() : link.detachFromProducer();
+		if (upstream) {
+			propagateLinkLiveness(upstream, live);
 		}
 	}
 }

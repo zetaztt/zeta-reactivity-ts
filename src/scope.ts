@@ -1,4 +1,4 @@
-import { assertOutsideComputed, tracked } from "./context.js";
+import { assertOutsideComputed, runInContext } from "./context.js";
 import { getParentOwner, ResourceOwner } from "./owner.js";
 
 const scopeOwner = Symbol("scopeOwner");
@@ -56,7 +56,7 @@ export function createScope(fn?: (scope: Scope) => void): Scope {
  * 进入已释放的 Scope 会警告，并在同步调用退出时清理本次资源。
  */
 export function runInScope<Args extends unknown[], R>(scope: Scope, fn: (...args: Args) => R, ...args: Args): R {
-	return runInScopeApply(scope, fn, undefined, ...args);
+	return runInContext(undefined, getScopeOwner(scope), false, fn, undefined, args);
 }
 
 /**
@@ -68,5 +68,5 @@ export function runInScopeApply<This, Args extends unknown[], R>(
 	thisArg: This,
 	...args: Args
 ): R {
-	return tracked(undefined, getScopeOwner(scope), false, fn, thisArg, ...args);
+	return runInContext(undefined, getScopeOwner(scope), false, fn, thisArg, args);
 }
