@@ -1,4 +1,16 @@
 {
 	"targets": ["codexcli"],
-	"features": ["rules", "skills"]
+	"features": ["rules", "skills"],
+	"sources": [
+		{
+			"source": "zetaztt/ai-rules",
+			"rules": [
+				"coding-principles",
+				"development-workflow",
+				"commit-and-pull-request",
+				"agent-rule-maintenance",
+				"typescript"
+			]
+		}
+	]
 }

@@ -24,8 +24,9 @@
 		"lint": "eslint .",
 		"format": "dprint fmt",
 		"format:check": "dprint check",
-		"rules:generate": "rulesync generate",
-		"rules:check": "rulesync generate --check",
+		"rules:generate": "rulesync install --frozen && rulesync generate",
+		"rules:check": "rulesync install --frozen && rulesync generate --check",
+		"rules:update": "rulesync install --update && rulesync generate",
 		"test": "vitest run"
 	},
 	"devDependencies": {

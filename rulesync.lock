@@ -1,0 +1,43 @@
+{
+  "lockfileVersion": 1,
+  "sources": {
+    "zetaztt/ai-rules": {
+      "requestedRef": "main",
+      "resolvedRef": "d7312409bd3d8183fb277ab8b6f992ccd4e79289",
+      "resolvedAt": "2026-12-10T04:59:51.809Z",
+      "skills": {},
+      "rules": {
+        "agent-rule-maintenance": {
+          "integrity": "sha256-a5ae9b05813af4184fcb857fa11265fb40945bbf9603bf87e79f1166c2493f9d"
+        },
+        "coding-principles": {
+          "integrity": "sha256-82516bc2a5907fc8b24818bb8da5a0fcf20f3349d4464d6585fc2ec792315eb4"
+        },
+        "commit-and-pull-request": {
+          "integrity": "sha256-179058f5ebad1d89a795e74c9ecda24012d34f2b53b211a51fb7d132b2e4e4da"
+        },
+        "development-workflow": {
+          "integrity": "sha256-529046caff68511bfdf01c0e9ecf73ab541c6fb432140563f218b5ce3ad1b2d6"
+        },
+        "typescript": {
+          "integrity": "sha256-b5492242b8bf3a358bdc569fb992d8b9b58c385897fbc3cf2299c5c1230cee46"
+        }
+      },
+      "ruleSelection": [
+        "agent-rule-maintenance",
+        "coding-principles",
+        "commit-and-pull-request",
+        "development-workflow",
+        "typescript"
+      ],
+      "rulesPath": "rules",
+      "resolvedRuleNames": [
+        "agent-rule-maintenance",
+        "coding-principles",
+        "commit-and-pull-request",
+        "development-workflow",
+        "typescript"
+      ]
+    }
+  }
+}
