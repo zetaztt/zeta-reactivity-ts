@@ -10,7 +10,8 @@
 				"commit-and-pull-request",
 				"agent-rule-maintenance",
 				"typescript"
-			]
+			],
+			"skills": ["git-commit"]
 		}
 	]
 }

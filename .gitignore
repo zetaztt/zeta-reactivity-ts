@@ -2,3 +2,4 @@
 /dist/
 /*.tgz
 /.rulesync/rules/.curated/
+/.rulesync/skills/.curated/

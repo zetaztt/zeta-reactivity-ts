@@ -4,8 +4,16 @@
     "zetaztt/ai-rules": {
       "requestedRef": "main",
       "resolvedRef": "d7312409bd3d8183fb277ab8b6f992ccd4e79289",
-      "resolvedAt": "2026-12-10T04:59:51.809Z",
-      "skills": {},
+      "resolvedAt": "2026-12-10T06:48:35.227Z",
+      "skills": {
+        "git-commit": {
+          "integrity": "sha256-daa8daf52b65e784a9fbdd702b0b3d9eee638fa797efbe9383c2b26628fda014"
+        }
+      },
+      "skillSelection": [
+        "git-commit"
+      ],
+      "skillsPath": "skills",
       "rules": {
         "agent-rule-maintenance": {
           "integrity": "sha256-a5ae9b05813af4184fcb857fa11265fb40945bbf9603bf87e79f1166c2493f9d"

@@ -17,9 +17,9 @@
 | `npm run lint` | 使用 ESLint 检查未使用的导入 |
 | `npm run format` | 使用 dprint 格式化 TypeScript、JavaScript 和 JSON 文件，排除 `package-lock.json` |
 | `npm run format:check` | 检查格式，发现偏差时以非零状态退出 |
-| `npm run rules:generate` | 按锁定版本恢复公共规则，并生成 `AGENTS.md` 和 `.agents/skills/` 下的 Codex 技能 |
-| `npm run rules:check` | 按锁定版本恢复公共规则，并检查规则和技能的生成文件是否同步 |
-| `npm run rules:update` | 从上游更新公共规则和锁文件，再重新生成规则与技能 |
+| `npm run rules:generate` | 生成 `AGENTS.md` 和 Codex 技能 |
+| `npm run rules:check` | 检查生成的规则和技能是否同步 |
+| `npm run rules:update` | 更新公共规则和技能的锁定版本并重新生成 |
 | `npm test` | 使用 Vitest 运行 `test/*.test.ts`，无需先构建 |
 | `npm pack --dry-run` | 重新构建并检查 npm 包的文件清单 |
 
@@ -27,13 +27,4 @@
 
 `npm pack` 和 `npm publish` 会通过 `prepack` 重新构建。发布文件白名单收录 `dist/index.js` 和 `dist/index.d.ts`，npm 还会自动收录 `package.json`、README 和 [LICENSE](./LICENSE)。
 
-项目规则和技能分别维护在 [`.rulesync/rules/project.md`](./.rulesync/rules/project.md) 和 [`.rulesync/skills/`](./.rulesync/skills/)。修改后运行 `npm run rules:generate`，将源文件和生成文件一同提交。
-
-公共规则从 [zetaztt/ai-rules](https://github.com/zetaztt/ai-rules) 拉取，选用条目见 [`rulesync.jsonc`](./rulesync.jsonc)，版本由 [`rulesync.lock`](./rulesync.lock) 锁定。首次生成或检查需要从 GitHub 下载公共规则，缓存位于 `.rulesync/rules/.curated/`。运行 `npm run rules:update` 采用上游更新后，将锁文件与生成的 `AGENTS.md` 一同提交。
-
-在其他项目复用技能时，将技能目录完整复制到该项目的 `.rulesync/skills/`，并在 Rulesync 配置里启用 `skills` 后生成。也可以在目标项目通过 Rulesync 引用本仓库，以下命令中的标签或提交需要已推送到 GitHub。
-
-```sh
-npx rulesync add zetaztt/zeta-reactivity-ts --skills git-commit --path .rulesync/skills --ref "<标签或提交>"
-npx rulesync generate --features skills
-```
+`AGENTS.md` 和生成的 Codex 技能随仓库提交，克隆后即可使用。规则和技能的来源与选用项见 [`rulesync.jsonc`](./rulesync.jsonc)。
