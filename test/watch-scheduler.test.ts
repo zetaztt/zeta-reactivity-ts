@@ -28,6 +28,43 @@ describe("Watch scheduling", () => {
 			reactivityConfig.setWatchScheduler();
 		});
 
+		it("defers new work at the current and shallower depths while continuing to deeper work", () => {
+			const seen: string[] = [];
+			runInScope(scope, () => createScope(inner => {
+				createWatch(() => {
+					seen.push("current");
+					// Inserting a shallower depth must not cause the current depth to run twice.
+					runInScope(scope, () => createWatch(() => seen.push("shallower"), { defer: true }));
+					runInScope(inner, () => createWatch(() => seen.push("same"), { defer: true }));
+				}, { defer: true });
+				createScope(() => createWatch(() => seen.push("deeper"), { defer: true }));
+			}));
+
+			flushWatches();
+			expect(seen).toEqual(["current", "deeper"]);
+			flushWatches();
+			expect(seen).toEqual(["current", "deeper", "shallower", "same"]);
+		});
+
+		it("visits newly queued depths between and beyond the initial depths in the same round", () => {
+			const seen: number[] = [];
+			runInScope(scope, () => {
+				createWatch(() => {
+					seen.push(1);
+					createWatch(() => seen.push(2), { defer: true });
+				}, { defer: true });
+				createScope(() => createScope(() =>
+					createWatch(() => {
+						seen.push(3);
+						createWatch(() => seen.push(4), { defer: true });
+					}, { defer: true })
+				));
+			});
+
+			flushWatches();
+			expect(seen).toEqual([1, 2, 3, 4]);
+		});
+
 		it("runs a queued Watch with writes made earlier in the same round", () => {
 			const input = createSignal(0);
 			const output = createSignal(0);

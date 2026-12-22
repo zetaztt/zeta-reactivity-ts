@@ -37,7 +37,10 @@ export interface WatchQueue {
 }
 
 const pendingQueuesByDepth = new Map<number, WatchQueue>();
-let currentQueue: WatchQueue | undefined;
+// 与映射的键一一对应，按升序保留到 resetWatches()。
+const depths: number[] = [];
+// 处理某层时持有该层的执行队列，空闲时作为下一次交换的空队列。
+let currentQueue: WatchQueue = { head: undefined, tail: undefined };
 let isFlushing = false;
 
 /**
@@ -66,6 +69,11 @@ export function enqueueWatch(watch: WatchNode): void {
 	if (!queue) {
 		queue = { head: undefined, tail: undefined };
 		pendingQueuesByDepth.set(depth, queue);
+		let index = depths.length;
+		while (index > 0 && depths[index - 1] > depth) {
+			index--;
+		}
+		depths.splice(index, 0, depth);
 	}
 
 	watch.queue = queue;
@@ -128,9 +136,8 @@ export function resetWatches(): void {
 		clearQueue(queue);
 	}
 	pendingQueuesByDepth.clear();
-	if (currentQueue) {
-		clearQueue(currentQueue);
-	}
+	depths.length = 0;
+	clearQueue(currentQueue);
 }
 
 function hasPendingWatches(): boolean {
@@ -145,8 +152,8 @@ function hasPendingWatches(): boolean {
 /**
  * 刷新现在待执行的一轮 Watch，并逐个报告错误。
  * 按资源所有权深度由浅到深执行，同一深度的相对顺序由实现决定。
- * 本轮尚未开始的深度可接收新工作，限于刷新开始时已在队列中的深度。
- * 其余新工作留到下一轮，嵌套调用不执行。
+ * 刷新期间新增的更深层待办在本轮处理，同层和更浅层的新增待办留到下一轮。
+ * 嵌套调用不执行。
  */
 export function flushWatches(): void {
 	if (isFlushing || !hasPendingWatches()) {
@@ -156,21 +163,20 @@ export function flushWatches(): void {
 	isFlushing = true;
 	try {
 		flushScheduler.cancel();
-		const depths: number[] = [];
-		for (const [depth, queue] of pendingQueuesByDepth) {
-			if (queue.head) {
-				depths.push(depth);
-			}
-		}
-		depths.sort((left, right) => left - right);
-
+		let lastDepth = -1;
 		for (const depth of depths) {
-			const queue = pendingQueuesByDepth.get(depth);
-			if (!queue?.head) {
+			// 插入更浅的深度会让当前项后移，遍历时只向更深层推进。
+			if (depth <= lastDepth) {
 				continue;
 			}
-			pendingQueuesByDepth.delete(depth);
+			const queue = pendingQueuesByDepth.get(depth)!;
+			if (!queue.head) {
+				continue;
+			}
+			lastDepth = depth;
 
+			// 用上一层已清空的队列接收下轮待办，当前节点仍指向原队列。
+			pendingQueuesByDepth.set(depth, currentQueue);
 			currentQueue = queue;
 			while (queue.head) {
 				try {
@@ -182,10 +188,7 @@ export function flushWatches(): void {
 		}
 	} finally {
 		// 错误处理器抛出时仍需解除已摘下队列中剩余节点的引用。
-		if (currentQueue) {
-			clearQueue(currentQueue);
-		}
-		currentQueue = undefined;
+		clearQueue(currentQueue);
 		isFlushing = false;
 		scheduleWatchFlush();
 	}
