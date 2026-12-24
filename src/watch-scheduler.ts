@@ -36,9 +36,8 @@ export interface WatchQueue {
 	tail: WatchNode | undefined;
 }
 
-const pendingQueuesByDepth = new Map<number, WatchQueue>();
-// 与映射的键一一对应，按升序保留到 resetWatches()。
-const depths: number[] = [];
+// 以 Watch 嵌套深度为下标，只有首次入队时才为该层创建队列。
+const pendingQueues: (WatchQueue | undefined)[] = [];
 // 处理某层时持有该层的执行队列，空闲时作为下一次交换的空队列。
 let currentQueue: WatchQueue = { head: undefined, tail: undefined };
 let isFlushing = false;
@@ -64,17 +63,7 @@ export function enqueueWatch(watch: WatchNode): void {
 		return;
 	}
 
-	const depth = watch.depth;
-	let queue = pendingQueuesByDepth.get(depth);
-	if (!queue) {
-		queue = { head: undefined, tail: undefined };
-		pendingQueuesByDepth.set(depth, queue);
-		let index = depths.length;
-		while (index > 0 && depths[index - 1] > depth) {
-			index--;
-		}
-		depths.splice(index, 0, depth);
-	}
+	const queue = pendingQueues[watch.depth] ??= { head: undefined, tail: undefined };
 
 	watch.queue = queue;
 	watch.prevInQueue = queue.tail;
@@ -132,17 +121,18 @@ function clearQueue(queue: WatchQueue): void {
 // 测试可清空共享队列，已有 Watch 的输入订阅保持有效。
 export function resetWatches(): void {
 	flushScheduler.cancel();
-	for (const queue of pendingQueuesByDepth.values()) {
-		clearQueue(queue);
+	for (const queue of pendingQueues) {
+		if (queue) {
+			clearQueue(queue);
+		}
 	}
-	pendingQueuesByDepth.clear();
-	depths.length = 0;
+	pendingQueues.length = 0;
 	clearQueue(currentQueue);
 }
 
 function hasPendingWatches(): boolean {
-	for (const queue of pendingQueuesByDepth.values()) {
-		if (queue.head) {
+	for (const queue of pendingQueues) {
+		if (queue?.head) {
 			return true;
 		}
 	}
@@ -151,7 +141,7 @@ function hasPendingWatches(): boolean {
 
 /**
  * 刷新现在待执行的一轮 Watch，并逐个报告错误。
- * 按资源所有权深度由浅到深执行，同一深度的相对顺序由实现决定。
+ * 按 Watch 嵌套深度由浅到深执行，Scope 不增加深度，同层的相对顺序由实现决定。
  * 刷新期间新增的更深层待办在本轮处理，同层和更浅层的新增待办留到下一轮。
  * 嵌套调用不执行。
  */
@@ -163,20 +153,14 @@ export function flushWatches(): void {
 	isFlushing = true;
 	try {
 		flushScheduler.cancel();
-		let lastDepth = -1;
-		for (const depth of depths) {
-			// 插入更浅的深度会让当前项后移，遍历时只向更深层推进。
-			if (depth <= lastDepth) {
+		// 数组迭代器会访问本轮新增的更深层，不会回到已处理的下标。
+		for (const [depth, queue] of pendingQueues.entries()) {
+			if (!queue?.head) {
 				continue;
 			}
-			const queue = pendingQueuesByDepth.get(depth)!;
-			if (!queue.head) {
-				continue;
-			}
-			lastDepth = depth;
 
 			// 用上一层已清空的队列接收下轮待办，当前节点仍指向原队列。
-			pendingQueuesByDepth.set(depth, currentQueue);
+			pendingQueues[depth] = currentQueue;
 			currentQueue = queue;
 			while (queue.head) {
 				try {

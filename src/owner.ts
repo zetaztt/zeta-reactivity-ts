@@ -57,17 +57,19 @@ function runCleanup(dispose: () => void): void {
 
 /**
  * 管理 Scope 或 Watch 持有的资源，支持清理本轮及永久关闭。
- * 根所有者的深度为 0，每个子所有者的深度比父级大 1。
+ * childWatchDepth 是在此所有者下创建 Watch 时使用的调度深度，Scope 继承该值。
  */
 export class ResourceOwner {
-	public readonly depth: number;
 	private resources?: ResourceLinkList;
 	private parentRegistration?: ResourceLink;
 	private executionCount = 0;
 	public closed = false;
 
-	public constructor(parent: ResourceOwner | undefined, dispose: () => void) {
-		this.depth = parent ? parent.depth + 1 : 0;
+	public constructor(
+		parent: ResourceOwner | undefined,
+		public readonly childWatchDepth: number,
+		dispose: () => void,
+	) {
 		this.parentRegistration = parent?.register(dispose);
 	}
 

@@ -248,7 +248,7 @@ describe("Watch", () => {
 						throw failure;
 					}
 				});
-				createScope(() => createWatch(() => seen.push(count())));
+				createWatch(() => createWatch(() => seen.push(count())));
 			});
 
 			count.set(1);
@@ -277,7 +277,7 @@ describe("Watch", () => {
 						source.set(2);
 					}
 				});
-				createScope(() => createWatch(() => observer.push(derived())));
+				createWatch(() => createWatch(() => observer.push(derived())));
 			});
 
 			source.set(1);

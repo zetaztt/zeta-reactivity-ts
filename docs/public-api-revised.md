@@ -166,7 +166,7 @@ Signal 写入、Computed 结果比较和 `checkValueEquals` 共用判等规则�
 
 Watch 收到释放请求时立即摘链并解除订阅。已开始的校验继续按本轮输入链进行。若本轮仍需进入已关闭 owner 的正文，会警告并照常执行，正文中的读取不会重新登记订阅。调度中的 Watch 对本轮处理期间收到的通知照常合并，手动执行也吸收同期通知。写入立即可见，其他订阅者照常收到通知。一次处理结束后，新变化可以再次调度仍存活的 Watch。
 
-`flushWatches()` 有待办时同步推进一轮。按所有权深度从浅到深处理待办，包括不同所有权树上的 Watch。同层 Watch 的相对顺序由调度实现决定。根 Scope 和无父级的 Watch 深度为 `0`，每嵌套一个 Scope 或 Watch 增加一层。刷新过程中，某层开始时才取出该层当前的队列。一个预约到期时若队列已空，直接返回。
+`flushWatches()` 有待办时同步推进一轮。按 Watch 嵌套深度从浅到深处理待办，包括不同所有权树上的 Watch。同层 Watch 的相对顺序由调度实现决定。Watch 的深度等于资源所有权链上祖先 Watch 的数量。没有祖先 Watch 时深度为 `0`，Scope 不增加深度。通过 `runInScope()` 或 `runInScopeApply()` 创建 Watch 时，深度由目标 Scope 的归属决定。刷新过程中，某层开始时才取出该层当前的队列。一个预约到期时若队列已空，直接返回。
 
 | 某个 Watch 在刷新期间收到通知时的状态 | 处理方式 |
 | --- | --- |
@@ -223,13 +223,13 @@ Watch 收到释放请求时立即摘链并解除订阅。已开始的校验继�
 
 `runInContext()` 在设置上下文后、执行回调前报告释放诊断。Scope 和 Watch 检查当前 owner 是否已关闭。Computed 检查依赖收集器所属节点是否已释放。
 
-`ResourceOwner` 管理资源登记、所有权深度、执行计数和关闭状态。`register(dispose)` 通常尾插并返回可 O(1) 注销的 `ResourceLink`，已关闭且空闲时则立即执行清理并返回 `undefined`。注销只摘链，可重复调用。`cleanup()` 先取走旧批次，再反复摘下当前链头并执行清理，回调删除的后续登记会被跳过。`close()` 标记关闭并立即解除父级登记，空闲时同步清理，执行中由计数归零时清理。
+`ResourceOwner` 管理资源登记、执行计数和关闭状态。`childWatchDepth` 表示在该所有者下创建 Watch 时使用的深度。Scope 继承父级的值，根 Scope 使用 `0`。`WatchNode.depth` 保存自身的调度深度，其 owner 的 `childWatchDepth` 为 `depth + 1`。`register(dispose)` 通常尾插并返回可 O(1) 注销的 `ResourceLink`，已关闭且空闲时则立即执行清理并返回 `undefined`。注销只摘链，可重复调用。`cleanup()` 先取走旧批次，再反复摘下当前链头并执行清理，回调删除的后续登记会被跳过。`close()` 标记关闭并立即解除父级登记，空闲时同步清理，执行中由计数归零时清理。
 
 ### Watch 队列与微任务
 
-`watch-scheduler.ts` 用模块私有状态和具名函数维护队列。`pendingQueuesByDepth` 按所有权深度索引 `head` / `tail` 双向链表。首次创建某层的队列时，将深度按升序插入 `depths` 数组。`WatchNode` 直接保存所属队列及 `prevInQueue`、`nextInQueue`，入队追加到链尾，节点同时最多占一个位置。摘链清掉节点的队列引用，空队列和深度索引保留到 `resetWatches()`。判断是否需要预约时遍历查找非空队列。
+`watch-scheduler.ts` 用模块私有状态和具名函数维护队列。数组 `pendingQueues` 以 Watch 嵌套深度为下标，某层首次有 Watch 入队时才为该层创建 `head` / `tail` 双向链表。`WatchNode` 直接保存所属队列及 `prevInQueue`、`nextInQueue`，入队追加到链尾，节点同时最多占一个位置。摘链清掉节点的队列引用，空队列保留到 `resetWatches()`。判断是否需要预约时遍历查找非空队列。
 
-每轮直接遍历 `depths`，只处理比已执行层更深的待办。这样既能访问本轮新插入的更深层，也能避免插入浅层导致数组元素后移时重复处理同一层。轮到非空队列时，将它与已清空的 `currentQueue` 交换。原队列中的节点仍指向该队列，同层新增待办进入映射中的空队列，留到下一轮。
+每轮按下标从小到大遍历 `pendingQueues`，跳过未创建的层和空队列。遍历期间即使数组增长，也会访问新增的更深层。轮到非空队列时，将它与已清空的 `currentQueue` 交换。原队列中的节点仍指向该队列，同层新增待办进入数组中该下标处的空队列，留到下一轮。
 
 `isFlushing` 在调用宿主策略的 `cancel()` 前设置，在 `finally` 中复位。刷新期间拒绝嵌套刷新，新增调度请求由本轮收尾统一处理。`executing` 防止同一个 Watch 在一轮执行及其退出清理期间重入，并吸收执行期间的通知。`tracked()` 包住正文，负责 owner 的执行计数和资源清理。`executeWatch()` 先把当前 Watch 摘链，再执行 `run(force)`。手动调用传入 `true`，调度执行传入 `false`。`resetWatches()` 取消刷新预约并清空当前链及待办链，保留存活 Watch 的输入订阅。
 

@@ -57,6 +57,7 @@ export function createWatch(fn: () => void, options?: WatchOptions): Watch {
  * 存活的 Watch 是活跃订阅的终点，在实际执行前清理上一轮资源。
  */
 export class WatchNode extends ConsumerNode<ResourceOwner> {
+	public readonly depth: number;
 	public queue: WatchQueue | undefined;
 	public prevInQueue: WatchNode | undefined;
 	public nextInQueue: WatchNode | undefined;
@@ -67,12 +68,10 @@ export class WatchNode extends ConsumerNode<ResourceOwner> {
 		parent: ResourceOwner | undefined,
 		private readonly callback: () => void,
 	) {
-		super(new ResourceOwner(parent, () => this.dispose()));
+		const depth = parent?.childWatchDepth ?? 0;
+		super(new ResourceOwner(parent, depth + 1, () => this.dispose()));
+		this.depth = depth;
 		this.dependencies.setLive(true);
-	}
-
-	public get depth(): number {
-		return this.owner.depth;
 	}
 
 	public override markDirty(): void {

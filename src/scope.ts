@@ -34,7 +34,7 @@ export function createScope(fn?: (scope: Scope) => void): Scope {
 	assertOutsideComputed();
 	const parent = getParentOwner();
 	const dispose = () => owner.close();
-	const owner = new ResourceOwner(parent, dispose);
+	const owner = new ResourceOwner(parent, parent?.childWatchDepth ?? 0, dispose);
 	const scope: Scope = { [scopeOwner]: owner, dispose };
 	Object.defineProperty(scope, scopeOwner, { enumerable: false, writable: false, configurable: false });
 

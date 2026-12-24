@@ -9,6 +9,7 @@ import {
 	onCleanup,
 	reactivityConfig,
 	runInScope,
+	untracked,
 } from "@zeta/reactivity";
 import type { Scope } from "@zeta/reactivity";
 
@@ -30,14 +31,14 @@ describe("Watch scheduling", () => {
 
 		it("defers new work at the current and shallower depths while continuing to deeper work", () => {
 			const seen: string[] = [];
-			runInScope(scope, () => createScope(inner => {
+			runInScope(scope, () => createWatch(() => {
+				const inner = createScope();
 				createWatch(() => {
 					seen.push("current");
-					// Inserting a shallower depth must not cause the current depth to run twice.
 					runInScope(scope, () => createWatch(() => seen.push("shallower"), { defer: true }));
 					runInScope(inner, () => createWatch(() => seen.push("same"), { defer: true }));
 				}, { defer: true });
-				createScope(() => createWatch(() => seen.push("deeper"), { defer: true }));
+				createWatch(() => createWatch(() => seen.push("deeper"), { defer: true }));
 			}));
 
 			flushWatches();
@@ -50,19 +51,62 @@ describe("Watch scheduling", () => {
 			const seen: number[] = [];
 			runInScope(scope, () => {
 				createWatch(() => {
-					seen.push(1);
-					createWatch(() => seen.push(2), { defer: true });
+					seen.push(0);
+					createWatch(() => seen.push(1), { defer: true });
 				}, { defer: true });
-				createScope(() => createScope(() =>
+				createWatch(() => createWatch(() =>
 					createWatch(() => {
-						seen.push(3);
-						createWatch(() => seen.push(4), { defer: true });
+						seen.push(2);
+						createWatch(() => seen.push(3), { defer: true });
 					}, { defer: true })
 				));
 			});
 
 			flushWatches();
-			expect(seen).toEqual([1, 2, 3, 4]);
+			expect(seen).toEqual([0, 1, 2, 3]);
+		});
+
+		it("keeps a Watch in a re-entered nested Scope at the same depth as its peers", () => {
+			const seen: string[] = [];
+			const outer = runInScope(scope, () => createScope());
+			const inner = runInScope(outer, () => createScope());
+			runInScope(scope, () =>
+				createWatch(() => {
+					seen.push("current");
+					runInScope(inner, () => createWatch(() => seen.push("peer"), { defer: true }));
+				}, { defer: true }));
+
+			flushWatches();
+			expect(seen).toEqual(["current"]);
+			flushWatches();
+			expect(seen).toEqual(["current", "peer"]);
+		});
+
+		it("runs a child through nested Scopes in the same round as its parent", () => {
+			const seen: string[] = [];
+			runInScope(scope, () =>
+				createWatch(() => {
+					seen.push("parent");
+					createScope(() => createScope(() => createWatch(() => seen.push("child"), { defer: true })));
+				}, { defer: true }));
+
+			flushWatches();
+			expect(seen).toEqual(["parent", "child"]);
+		});
+
+		it("schedules a Watch created with untracked at the root depth", () => {
+			const seen: string[] = [];
+			runInScope(scope, () =>
+				createWatch(() => {
+					seen.push("current");
+					const root = untracked(() => createWatch(() => seen.push("root"), { defer: true }));
+					onCleanup(root.dispose);
+				}, { defer: true }));
+
+			flushWatches();
+			expect(seen).toEqual(["current"]);
+			flushWatches();
+			expect(seen).toEqual(["current", "root"]);
 		});
 
 		it("runs a queued Watch with writes made earlier in the same round", () => {
@@ -71,7 +115,7 @@ describe("Watch scheduling", () => {
 			const seen: number[] = [];
 			runInScope(scope, () => {
 				createWatch(() => output.set(input() * 2));
-				createScope(() => createWatch(() => seen.push(output())));
+				createWatch(() => createWatch(() => seen.push(output())));
 			});
 
 			output.set(1);
@@ -88,7 +132,7 @@ describe("Watch scheduling", () => {
 			const seen: number[] = [];
 			runInScope(scope, () => {
 				createWatch(() => seen.push(output()));
-				createScope(() => createWatch(() => {
+				createWatch(() => createWatch(() => {
 					const value = input();
 					if (value > 0) {
 						output.set(value * 2);
@@ -200,7 +244,7 @@ describe("Watch scheduling", () => {
 						throw failure;
 					}
 				});
-				createScope(() => createWatch(() => {
+				createWatch(() => createWatch(() => {
 					if (source() === 1) {
 						source.set(2);
 					}
