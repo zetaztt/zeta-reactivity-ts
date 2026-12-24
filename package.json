@@ -29,6 +29,12 @@
 		"rules:update": "rulesync install --update && rulesync generate",
 		"test": "vitest run"
 	},
+	"devEngines": {
+		"runtime": {
+			"name": "node",
+			"version": "^22.22.2"
+		}
+	},
 	"devDependencies": {
 		"@dprint/json": "^0.26.0",
 		"@dprint/typescript": "^0.101.0",
